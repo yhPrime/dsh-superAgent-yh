@@ -171,7 +171,7 @@ it('counts a launch under way against maxWorkers, so a bot\'s Input for an idle 
   expect(h.agents.get(one.sessionId)!.status).toBe('idle')
   prepare.resolve(); await h.runtime.idle()
   const two = h.runtime.store.tickets.list().find(ticket => ticket.id !== one.ticket.id)!
-  expect(h.agents.get(`worker-${two.id}`)!.status).toBe('running')
+  expect(h.agents.get(`session-worker-${two.id}`)!.status).toBe('running')
   // The slot is ticket two's now, so ticket one's Input still waits.
   expect(h.runtime.store.tickets.get(one.ticket.id)!.undelivered).toHaveLength(1)
 })
@@ -619,7 +619,7 @@ describe('a worker whose work runs in the background', () => {
     expect(h.runtime.health.worker?.state).not.toBe('error')
     // A kill that throws leaves the other jobs to be killed.
     const one = h.runtime.store.tickets.list().find(ticket => ticket.id !== queued.ticket.id)!
-    const sessionId = `worker-${one.id}`
+    const sessionId = `session-worker-${one.id}`
     const [first, second] = [h.jobs.run(sessionId), h.jobs.run(sessionId)]
     h.jobs.service.kill.mockImplementationOnce(() => { throw new Error('No such process') })
     h.runtime.engine.stopTicket(one.id)

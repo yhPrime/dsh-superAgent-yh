@@ -17,7 +17,8 @@ import { CheckSetupButton, Hint, KeyValues, Section, SetupMessage } from './widg
 export type DeploymentForm = ConfigPageForm | undefined
 type Op = Parameters<ConfigPageForm['mutate']>[0][number]
 
-const MACHINE_LIMITS = ['promptMaxChars', 'admissionContextMaxPages', 'admissionContextTimeoutMs'] as const
+const MACHINE_LIMITS = ['promptMaxChars', 'admissionContextMaxPages', 'admissionContextTimeoutMs',
+  'sessionRetentionDays', 'sessionCleanupIntervalMinutes'] as const
 type Limits = Record<typeof MACHINE_LIMITS[number], string>
 const text = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 const limitsOf = (values: object | undefined): Limits =>
@@ -77,6 +78,10 @@ export function DeploymentPage({ setup, form, accounts: showAccounts }: { setup:
         {limit('promptMaxChars', t('deploymentPromptMaxChars'))}
         {limit('admissionContextMaxPages', t('deploymentContextPages'))}
         {limit('admissionContextTimeoutMs', t('deploymentContextTimeout'))}
+      </Section>
+      <Section title={t('deploymentCleanup')} hint={t('deploymentCleanupHint')}>
+        {limit('sessionRetentionDays', t('deploymentSessionRetentionDays'))}
+        {limit('sessionCleanupIntervalMinutes', t('deploymentSessionCleanupInterval'))}
       </Section>
     </Fields>
     {editable && <SaveBar {...draft} onDiscard={draft.discard} />}

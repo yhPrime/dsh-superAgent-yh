@@ -241,8 +241,12 @@ export async function startRuntime(seed?: (store: Store) => void) {
   const webServer = { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }
   const jobs = jobRegistry(id => agents.get(id))
   const subagents = subagentRuntime(agents)
+  /** Worker Sessions the Executor archived, which DSH hides from its Session lists. */
+  const archived = new Set<string>()
   const services = { agents, llm: { resolveCallConfig: vi.fn(async (value: unknown) => value) }, sessionController: controller,
-    sessionPersistence: persistence, workspaceRegistry: { create: async (cwd: string) => ({ id: cwd }) }, permissionPresets: { set: () => {} }, subprocess, webServer,
+    sessionPersistence: persistence, workspaceRegistry: { create: async (cwd: string) => ({ id: cwd }), get archivedSessionIds() { return [...archived] },
+      archiveSession: async (sessionId: string) => { archived.add(sessionId) }, unarchiveSession: async (sessionId: string) => { archived.delete(sessionId) } },
+    permissionPresets: { set: () => {} }, subprocess, webServer,
     jobs: jobs.service, subagents: subagents.service }
   const ctx = new Context()
   for (const [name, service] of Object.entries(services)) ctx.reflect.provide(name, service)
@@ -282,7 +286,7 @@ export async function startRuntime(seed?: (store: Store) => void) {
     const result = await route({ kind: 'accept', trigger_id: trigger.id, title: `Fix ${trigger.id}`, worktree_name: 'fix-regression', acknowledgement: '收到，修复回归。' })
     await runtime.idle()
     const ticket = runtime.store.tickets.get((result.ticket as { ticket_id: string }).ticket_id)!
-    return { trigger, ticket, sessionId: `worker-${ticket.id}` }
+    return { trigger, ticket, sessionId: `session-worker-${ticket.id}` }
   }
   async function api(method: string, path: string, json?: unknown) {
     let status = 0, text = ''
@@ -297,6 +301,6 @@ export async function startRuntime(seed?: (store: Store) => void) {
   /** A step of the worker claims what waits for it, and is cut off before the Session took it. */
   const claim = (sessionId: string) => { claims.get(sessionId)!() }
   return { runtime, ctx, directory, agents, tools, deliveries, relays, candidates, runTool, route, acceptedTicket, api, controller, subprocess, hooks, resolveDefault, stop,
-    jobs, subagents, step, claim }
+    jobs, subagents, step, claim, archived }
 }
 export type Host = Awaited<ReturnType<typeof startRuntime>>

@@ -20,10 +20,13 @@ import type { HealthEntry } from '../infra/health.ts'
 import { cancelled, collectJob, killJobs, runningJobs, stopBackground, stopSubagents, until, untilQuiet } from './background.ts'
 
 const now = (): string => new Date().toISOString()
-/** Returns the worker session ID (`worker-<ticketId>`) for a ticket. */
-export const workerSessionId = (ticketId: string): string => `worker-${ticketId}`
-/** Returns the ticket ID for a worker session ID (`worker-<ticketId>`), or undefined for non-worker sessions. */
-export const ticketOfSession = (sessionId: string): string | undefined => sessionId.startsWith('worker-') ? sessionId.slice('worker-'.length) : undefined
+/** Returns the worker session ID (`session-worker-<ticketId>`) for a ticket. */
+export const workerSessionId = (ticketId: string): string => `session-worker-${ticketId}`
+/** Returns the ticket ID for a worker session ID (`session-worker-<ticketId>`, or the earlier `worker-<ticketId>`), or undefined. */
+export const ticketOfSession = (sessionId: string): string | undefined =>
+  sessionId.startsWith('session-worker-') ? sessionId.slice('session-worker-'.length)
+    : sessionId.startsWith('worker-') ? sessionId.slice('worker-'.length)
+      : undefined
 /** Maximum runtime for a workspace prepare command. */
 const PREPARE_TIMEOUT_MS = 10 * 60_000
 /** The shell that runs a workspace prepare command: `sh -c` on POSIX, and PowerShell on Windows where the toolchains live. */
@@ -74,7 +77,7 @@ export interface ExecutorHost {
   readonly machine: Pick<Machine, 'stateDir'>
   readonly lifetime: AbortSignal
   /** Session manager for worker sessions and for relaying worker reports to the main Session. */
-  readonly sessions: Pick<Sessions, 'ensure' | 'prompt' | 'promptedId' | 'relay' | 'holds'>
+  readonly sessions: Pick<Sessions, 'ensure' | 'prompt' | 'promptedId' | 'relay' | 'holds' | 'archive' | 'unarchive'>
   closing(): boolean
   /** Whether processing is paused, which holds launches and input deliveries. */
   paused(): boolean
@@ -222,6 +225,8 @@ export class DshExecutor implements Executor {
   private readonly settling = new Map<string, AbortController>()
   /** The stops of tickets' background work that run, by ticket, which a launch or a delivery of the ticket waits for. */
   private readonly stopping = new Map<string, Promise<void>>()
+  /** The archiving of tickets' worker Sessions that runs, by ticket, which a later launch of the ticket waits for. */
+  private readonly archiving = new Map<string, Promise<void>>()
   /** The jobs workers left to a person when they handed off, by ticket, and the collecting of their ends. */
   private readonly left = new Map<string, { jobs: Set<string>; collect: AbortController }>()
   /** When a person's message typed into a worker's Session last started a turn, by ticket. */
@@ -358,6 +363,24 @@ export class DshExecutor implements Executor {
    * starts after it): ends the look at its background work, cancels its turn unless its last word was a `ready` or `dropped`
    * report with no Input delivered since, and stops its shell jobs and subagents, including jobs it left to a person.
    */
+  /**
+   * After the ending transaction commits, archives the ticket's worker Session so DSH's Session lists hold only Sessions with
+   * open work. A later launch of the same ticket waits for this (see `launch`) and unarchives the Session before using it.
+   */
+  ended(ticketId: string): void {
+    this.host.store.afterCommit(() => { void this.archive(ticketId) })
+  }
+  /** Archives a ticket's worker Session after any archiving already running for the ticket; a failure leaves it visible. */
+  private archive(ticketId: string): Promise<void> {
+    const sessionId = workerSessionId(ticketId)
+    const previous = this.archiving.get(ticketId) ?? Promise.resolve()
+    const next = previous.then(() => this.host.sessions.archive(sessionId)).catch((error: unknown) => {
+      this.host.context.logger.warn('dsh-superagent-yh could not archive the worker Session of ticket %s: %s', ticketId, String(error))
+    })
+    this.archiving.set(ticketId, next)
+    void next.finally(() => { if (this.archiving.get(ticketId) === next) this.archiving.delete(ticketId) })
+    return next
+  }
   stop(ticket: Ticket, assignment: Assignment, reason: string): void {
     this.transient.delete(assignment.id); this.transient.delete(`launch:${assignment.id}`)
     const report = assignment.report
@@ -442,6 +465,11 @@ export class DshExecutor implements Executor {
     }
     if (!current()) return
     const sessionId = workerSessionId(ticket.id)
+    // A resumed ticket's Session may still be archived by its earlier end: wait for that, then bring it back before use.
+    await this.archiving.get(ticket.id)
+    if (!current()) return
+    await this.host.sessions.unarchive(sessionId)
+    if (!current()) return
     const agent = await this.host.sessions.ensure(sessionId, workspace, ticket.title, 'worker')
     if (!current()) return
     // The background work of the Assignment this one replaces stops first, so its end does not clear this one's message.
@@ -526,6 +554,11 @@ export class DshExecutor implements Executor {
    * while failed launches (`waitsForPerson`) wait for a person's message or a retry.
    */
   resume(): void {
+    // Archive the worker Sessions of tickets that ended before this start, in the background so startup does not wait for it.
+    const archived = new Set<string>([...this.host.context.workspaceRegistry.archivedSessionIds])
+    for (const ticket of this.host.store.tickets.list()) {
+      if (ticket.ended && !ticket.undelivered.length && !archived.has(workerSessionId(ticket.id))) void this.archive(ticket.id)
+    }
     // Launch pending tickets oldest first (in acceptance order).
     for (const ticket of this.host.store.tickets.open().sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
       const running = runningAssignment(ticket), latest = latestAssignment(ticket)

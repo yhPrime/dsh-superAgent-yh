@@ -153,6 +153,25 @@ export class Sessions {
     await ctx.sessionController.rename({ sessionId: id as SessionId, title })
     return result.agent
   }
+  /**
+   * Hides a Session from DSH's Session lists without deleting its log or its place in the workspace. Ending a ticket archives
+   * its worker Session; a launch of the same ticket unarchives it first, so a Session that no ticket works in is out of the way.
+   */
+  async archive(id: string): Promise<void> {
+    try {
+      await this.ctx.workspaceRegistry.archiveSession(id as SessionId, { stopActivity: true })
+    } catch (error) {
+      // A ticket whose worker Session never started has nothing to archive.
+      if ((error as { name?: unknown } | undefined)?.name === 'WorkspaceUnknownSessionError') return
+      throw error
+    }
+    // Record the actual archive time: the cleanup measures retention from here, not from the ticket's end.
+    this.host.store.set(KV.sessions.archived(id), Date.now())
+  }
+  /** Brings an archived Session back for a resumed ticket; a Session that was never archived stays as it is. */
+  async unarchive(id: string): Promise<void> {
+    await this.ctx.workspaceRegistry.unarchiveSession(id as SessionId)
+  }
   /** Returns whether `sessionId` already holds the message delivered under `requestId`, or `false` if the session does not exist. */
   async holds(sessionId: string, requestId: string): Promise<boolean> {
     const result = await this.ctx.sessionController.resolveAgent(sessionId as SessionId)

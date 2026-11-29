@@ -8,6 +8,7 @@ import { HEALTH_TEXT } from '../sources/host.ts'
 const TEXT = {
   // Shared
   title: ['Superagent', 'Superagent'],
+  brandTagline: ['接单 · 评估 · 执行 · 回写', 'Intake · eval · execute · reply'],
   close: ['关闭', 'Close'],
   cancel: ['取消', 'Cancel'],
   confirm: ['确定', 'Confirm'],
@@ -559,6 +560,10 @@ const TEXT = {
   deploymentPromptMaxChars: ['提示词配置的最大字符数', 'Largest prompt configuration / characters'],
   deploymentContextPages: ['一次研判可读的线程页数', 'Thread pages one Assessment may read'],
   deploymentContextTimeout: ['一次上下文读取的时限 / 毫秒', 'Time limit of one context read / ms'],
+  deploymentCleanup: ['会话清理', 'Session cleanup'],
+  deploymentCleanupHint: ['工单结束后，它的执行会话会先归档隐藏；归档时间超过保留期后，通过 dsh-session-delete 移到系统回收站。', 'A ticket\'s worker Session is archived when the ticket ends; once it has been archived for the retention period, dsh-session-delete moves it to the operating system recycle bin.'],
+  deploymentSessionRetentionDays: ['归档保留天数', 'Archived retention / days'],
+  deploymentSessionCleanupInterval: ['检查间隔 / 分钟', 'Check interval / minutes'],
   deploymentRefused: ['DSH 拒绝了这次修改：设置可能已在别处修改。放弃修改后可看到当前值。', 'DSH refused the change; the settings may have changed elsewhere. Discard to see the current values.'],
   deploymentNoForms: ['这个 DSH 版本不提供配置表单，这些值只能在 DSH 配置文件的 dsh-superagent-yh 条目里修改。', 'This DSH version has no configuration forms; change these values in the dsh-superagent-yh entry of the DSH configuration file.'],
   deploymentReadOnly: ['只有本机上的浏览器可以修改这些值。', 'Only a browser on this machine can change these values.'],

@@ -42,6 +42,7 @@ const ICON_PATHS = {
   ask: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01',
   alert: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5.5M12 16.5h.01',
   running: 'M12 3a9 9 0 1 0 9 9',
+  spark: 'M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4zM18.5 4.5v3M17 6h3',
   blocked: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8',
   queue: 'M4 6h16M4 12h16M4 18h10',
 } as const satisfies Record<string, string>
@@ -80,7 +81,7 @@ function walk<V extends string>(event: KeyboardEvent, values: readonly V[], valu
   const list = event.currentTarget as HTMLElement
   requestAnimationFrame(() => list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus())
 }
-interface TabItem<V extends string> { value: V; label: string; id: string; panelId: string }
+interface TabItem<V extends string> { value: V; label: string; id: string; panelId: string; icon?: IconName }
 /** Page-level tab bar that re-emits `onChange` when clicking the active tab so callers can reset to the tab root. */
 export function SegmentedTabs<V extends string>({ items, value, onChange, label, className }: {
   items: readonly TabItem<V>[]; value: V; onChange: (next: V) => void; label: string; className?: string
@@ -107,7 +108,8 @@ export function SegmentedTabs<V extends string>({ items, value, onChange, label,
       items.map(item => item.value), value, onChange)}>
     {items.map(item => <button key={item.value} type="button" role="tab" id={item.id} aria-controls={item.panelId}
       aria-selected={item.value === value}
-      tabIndex={item.value === value ? 0 : -1} className="dt-tab" onClick={() => onChange(item.value)}>{item.label}</button>)}
+      tabIndex={item.value === value ? 0 : -1} className="dt-tab" onClick={() => onChange(item.value)}>
+      {item.icon && <span className="dt-tab-icon"><Icon name={item.icon} size={15} /></span>}{item.label}</button>)}
   </div>
 }
 export function SegmentedControl<V extends string>({ options, value, onChange, label, disabled, className }: {

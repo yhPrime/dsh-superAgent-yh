@@ -8,11 +8,15 @@ declare const Config: s<Schemastery.ObjectS<NoInfer<{
   promptMaxChars: s<number, number, "volatile-defined">;
   admissionContextMaxPages: s<number, number, "volatile-defined">;
   admissionContextTimeoutMs: s<number, number, "volatile-defined">;
+  sessionRetentionDays: s<number, number, "volatile-defined">;
+  sessionCleanupIntervalMinutes: s<number, number, "volatile-defined">;
 }>>, Schemastery.ObjectT<NoInfer<{
   stateDir: s<string, string, "defined">;
   promptMaxChars: s<number, number, "volatile-defined">;
   admissionContextMaxPages: s<number, number, "volatile-defined">;
   admissionContextTimeoutMs: s<number, number, "volatile-defined">;
+  sessionRetentionDays: s<number, number, "volatile-defined">;
+  sessionCleanupIntervalMinutes: s<number, number, "volatile-defined">;
 }>>, "plain">;
 type DeploymentConfig = ReturnType<typeof Config>;
 interface Machine {
@@ -20,6 +24,8 @@ interface Machine {
   promptMaxChars: Volatile<number>;
   admissionContextMaxPages: Volatile<number>;
   admissionContextTimeoutMs: Volatile<number>;
+  sessionRetentionDays: Volatile<number>;
+  sessionCleanupIntervalMinutes: Volatile<number>;
 }
 interface Deployment extends Machine {
   /** The canonical \`owner/name\`, or empty when this installation uses no GitHub Source. */

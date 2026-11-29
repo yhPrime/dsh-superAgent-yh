@@ -20,6 +20,10 @@ export const Config = s.object({
     .description('Pages of thread context one assessment may read.').volatile(),
   admissionContextTimeoutMs: s.number().min(LIMITS.admissionContextTimeoutMs.min).max(LIMITS.admissionContextTimeoutMs.max).step(1)
     .default(15000).description('Time limit of one context read during an assessment, in milliseconds.').volatile(),
+  sessionRetentionDays: s.number().min(LIMITS.sessionRetentionDays.min).max(LIMITS.sessionRetentionDays.max).step(1)
+    .default(30).description('Days an archived worker Session is kept before the cleanup deletes it with dsh-session-delete.').volatile(),
+  sessionCleanupIntervalMinutes: s.number().min(LIMITS.sessionCleanupIntervalMinutes.min).max(LIMITS.sessionCleanupIntervalMinutes.max).step(1)
+    .default(60).description('Minutes between archived-Session cleanup sweeps.').volatile(),
 })
 export type DeploymentConfig = ReturnType<typeof Config>
 export interface Machine {
@@ -27,6 +31,8 @@ export interface Machine {
   promptMaxChars: Volatile<number>
   admissionContextMaxPages: Volatile<number>
   admissionContextTimeoutMs: Volatile<number>
+  sessionRetentionDays: Volatile<number>
+  sessionCleanupIntervalMinutes: Volatile<number>
 }
 const MOVED: Record<string, string> = {
   repository: 'on the GitHub Source', branchPrefix: 'in the prepare command of the Execution settings', github: 'on the GitHub Source',
@@ -38,8 +44,10 @@ const MOVED: Record<string, string> = {
 export function machineOf(config: DeploymentConfig): Machine {
   const unknown = Object.keys(config).filter(key => !(key in (Config.dict ?? {})))
   if (unknown.length) throw new Error(`dsh-superagent-yh configuration has keys it does not use: ${unknown.map(key => MOVED[key] ? `${key} (now ${MOVED[key]})` : key).join(', ')}; docs/006-deployment.md lists the keys`)
-  const { stateDir, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs } = config
-  return { stateDir, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs }
+  const { stateDir, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs, sessionRetentionDays,
+    sessionCleanupIntervalMinutes } = config
+  return { stateDir, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs, sessionRetentionDays,
+    sessionCleanupIntervalMinutes }
 }
 
 export const GithubAccountsSchema = z.object({

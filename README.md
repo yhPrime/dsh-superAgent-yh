@@ -11,6 +11,7 @@
 - **工单生命周期**：Source → Trigger → Eval（gate + assessment 两层）→ Ticket → Assignment → Executor；Ticket 与 Assignment 各自结束，支持 hand-back、stop、retry。
 - **每工单独立执行**：worker 会话 `worker-<id>` + Execution 设置里 prepare 命令给出的目录；主线每张工单只收开工、需要人、完成等短消息。
 - **策略与授权**：Policy 版本化、保存历史、按来源的允许名单与准入表；订阅消息只作上下文，不授权；写操作永远要人明确请求。
+- **控制台**：品牌页头、带图标的六页签、卡片式分组与指标卡，设置页使用左侧导航。
 - **可见可管**：面板六页签（Overview / Source / Trigger / Eval / Execution / Settings），Thread/Ticket 详情、设置历史、管理 API。
 - **三个来源**：GitHub、飞书（可选）、QQ（OneBot v11 个人号 / roost-host 官方机器人）。
 
@@ -44,6 +45,8 @@ $dsh = "<DSH 安装目录>\resources\runtime\cli\bin\dsh.cmd"   # 或已在 PATH
 ```
 
 然后在面板 **Settings → Sources** 填账号/网关，在 **Policy** 的对应来源里加允许发单的人。
+
+工单结束后，它的执行会话会先归档隐藏；归档超过 `sessionRetentionDays`（默认 30 天）后，清理器调用 `dsh-session-delete` 把它移到系统回收站。保留期和检查间隔（默认 60 分钟）在同一处配置里改；没装 `dsh-session-delete` 时只记日志，不会自行删除。
 
 ## QQ
 
